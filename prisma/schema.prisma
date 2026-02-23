@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  accessToken   String?
+  refreshToken  String?
+  tokenExpiry   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  customRules    CustomRule[]
+  customFilters  CustomFilter[]
+  notifications  Notification[]
+  reports        Report[]
+  webhookConfigs WebhookConfig[]
+  accounts       Account[]
+  sessions       Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model CustomRule {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  priority    Int      @default(0)
+  conditions  String   // JSON string of conditions
+  actions     String   // JSON string of actions
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+}
+
+model CustomFilter {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  criteria    String   // JSON string of filter criteria
+  action      String   // JSON string of filter action
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  ruleId    String?
+  type      String   // e.g., "webhook", "email", "in-app"
+  status    String   // e.g., "sent", "failed", "pending"
+  payload   String   // JSON string of notification payload
+  response  String?  // JSON string of webhook response
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rule CustomRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  type      String   // e.g., "email-volume", "label-distribution", "rule-activity"
+  config    String   // JSON string of report configuration
+  data      String?  // JSON string of cached report data
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WebhookConfig {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  url       String
+  secret    String?  // For webhook signature verification
+  headers   String?  // JSON string of custom headers
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
